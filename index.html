@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>乾坤未定 · 泰拉回响</title>
+    <!-- 引入思源宋体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@200;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #020204;
+            --text-color: #e0e0e0;
+            --accent-color: #4a6c85; /* 深海蓝灰 */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Noto Serif SC', serif;
+            overflow-x: hidden;
+            line-height: 2.2;
+            font-size: 15px;
+            cursor: none; /* 隐藏默认鼠标，增加沉浸感 */
+        }
+
+        /* 动态光斑背景 */
+        #ambient-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% 50%, #1a253a 0%, #000000 70%);
+            z-index: -2;
+            opacity: 0.8;
+            animation: breathe 10s infinite alternate;
+        }
+
+        @keyframes breathe {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.1); opacity: 0.6; }
+        }
+
+        /* 粒子画布 */
+        canvas {
+            position: fixed;
+            top: 0; left: 0;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* 自定义光标 */
+        #cursor {
+            position: fixed;
+            width: 20px; height: 20px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9999;
+            transition: width 0.3s, height 0.3s, border-color 0.3s;
+        }
+        #cursor-dot {
+            position: fixed;
+            width: 4px; height: 4px;
+            background: white;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 0 30px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 章节样式 */
+        section {
+            min-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 1.8s ease, transform 1.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+            position: relative;
+        }
+
+        section.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 分割线 */
+        .divider {
+            width: 1px;
+            height: 60px;
+            background: linear-gradient(to bottom, transparent, var(--accent-color), transparent);
+            margin: 2rem auto;
+            opacity: 0.5;
+        }
+
+        h2 {
+            font-weight: 400;
+            font-size: 1.1rem;
+            letter-spacing: 0.5em;
+            text-align: center;
+            margin-bottom: 4rem;
+            color: var(--accent-color);
+            text-transform: uppercase;
+        }
+
+        p {
+            margin-bottom: 3rem;
+            text-align: justify;
+            font-weight: 200;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* 模糊显影效果 */
+        .blur-reveal {
+            filter: blur(8px);
+            opacity: 0.3;
+            transition: filter 1.2s ease, opacity 1.2s ease;
+        }
+        .blur-reveal:hover {
+            filter: blur(0);
+            opacity: 1;
+        }
+        /* 移动端点击即清晰 */
+        .blur-reveal.active {
+            filter: blur(0);
+            opacity: 1;
+        }
+
+        /* 音乐控制 */
+        .music-control {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 100;
+            opacity: 0.5;
+            transition: opacity 0.3s;
+            cursor: pointer;
+            mix-blend-mode: difference;
+        }
+        .music-control:hover { opacity: 1; }
+        
+        /* 简单的音符跳动动画 */
+        .bar {
+            display: inline-block;
+            width: 2px;
+            height: 15px;
+            background-color: #fff;
+            margin: 0 2px;
+            animation: equalize 1s infinite;
+        }
+        .playing .bar:nth-child(1) { animation-delay: -0.4s; }
+        .playing .bar:nth-child(2) { animation-delay: -0.2s; }
+        .playing .bar:nth-child(3) { animation-delay: -0.6s; }
+        
+        @keyframes equalize {
+            0%, 100% { height: 5px; }
+            50% { height: 15px; }
+        }
+        .paused .bar { animation-play-state: paused; height: 3px; }
+
+        /* 结尾 */
+        .outro {
+            text-align: center;
+            font-size: 0.9rem;
+            margin-bottom: 15vh;
+            letter-spacing: 4px;
+            color: var(--accent-color);
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- BGM: 选用了一首静谧的钢琴曲 -->
+    <!-- 注意：浏览器通常禁止自动播放，需要用户点击右下角的图标开启音乐 -->
+    <audio id="bgm" loop>
+        <source src="https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=empty-mind-118973.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="ambient-bg"></div>
+    <canvas id="particle-canvas"></canvas>
+    
+    <!-- 自定义鼠标 -->
+    <div id="cursor"></div>
+    <div id="cursor-dot"></div>
+
+    <div class="music-control paused" onclick="toggleMusic()">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <div style="font-size: 10px; margin-top: 5px; text-align: center;">BGM</div>
+    </div>
+
+    <div class="container">
+        <!-- 序章 -->
+        <section>
+            <div class="divider"></div>
+            <p>银白悬于天际，恰似初十三的微醺。</p>
+            <p>云层在光影中推移，我试图调整观测世界的焦距，须臾之间，月色隐没。</p>
+            <p class="blur-reveal">万物静默，唯有光在流转。</p>
+        </section>
+
+        <!-- 第一章 -->
+        <section>
+            <h2>Chapter I . 深蓝之梦</h2>
+            <p>我所窥见的这片大地，霓虹与骑士在资本的暗流中沉浮。</p>
+            <p class="blur-reveal">六千米高空之上，古老文明与星辰对撞。而在深渊之下，生命进化为锋利的刀刃。</p>
+            <p>在名为大静谧的浪潮下，名为“水月”的少年，正守望着人类最后的石棺。</p>
+            <p class="blur-reveal">这是一个关于“祂”与“人”的赌局，也是一场跨越千年的、无声的妥协。</p>
+        </section>
+
+        <!-- 第二章 -->
+        <section>
+            <h2>Chapter II . 非人之爱</h2>
+            <p>血肉喂食了意志，非人者在大群中飞升。</p>
+            <p class="blur-reveal">我们在绝望中寻找启示，在不可名状的恐惧里，看见了大副以“人”的身份赴死。</p>
+            <p>既然注定碰壁，既然人性与时代的洪流格格不入。</p>
+            <p>那便让这短暂的绚烂，成为泰拉大地唯一的注脚。</p>
+        </section>
+
+        <!-- 第三章 -->
+        <section>
+            <h2>Chapter III . 相对论</h2>
+            <p>白鹭立雪，愚者看鹭，智者见白。</p>
+            <p class="blur-reveal">世界或许本就是相对的——水滴石穿与铁树开花，都在同一时空上演。</p>
+            <p>我在做题的缝隙中窥探社会，在被拒绝的问答里完成蜕变。</p>
+            <p>无论喜剧、悲剧、或是那万分之一的平淡，皆是众生相。</p>
+        </section>
+
+        <!-- 终章 -->
+        <section>
+            <h2>Final . 乾坤未定</h2>
+            <p>喧嚣之后，屁话我不听。</p>
+            <p>未来未定，乾坤浩大。</p>
+            <p class="blur-reveal">怎知你我不是那匹冲破迷雾的黑马？</p>
+            <p class="blur-reveal">怎知所有的别离，不是为了更盛大的重逢？</p>
+            <div class="divider"></div>
+        </section>
+
+        <div class="outro">
+            未来不可期 · 却依然前行
+        </div>
+    </div>
+
+    <script>
+        // 1. 音乐控制
+        const audio = document.getElementById('bgm');
+        const controlBtn = document.querySelector('.music-control');
+        
+        function toggleMusic() {
+            if (audio.paused) {
+                audio.volume = 0.4; // 降低音量，不抢占注意力
+                audio.play();
+                controlBtn.classList.remove('paused');
+                controlBtn.classList.add('playing');
+            } else {
+                audio.pause();
+                controlBtn.classList.remove('playing');
+                controlBtn.classList.add('paused');
+            }
+        }
+
+        // 2. 自定义鼠标跟随
+        const cursor = document.getElementById('cursor');
+        const cursorDot = document.getElementById('cursor-dot');
+
+        document.addEventListener('mousemove', (e) => {
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
+            cursorDot.style.left = e.clientX + 'px';
+            cursorDot.style.top = e.clientY + 'px';
+        });
+
+        // 鼠标悬停交互
+        document.querySelectorAll('p, .music-control').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                cursor.style.width = '50px';
+                cursor.style.height = '50px';
+                cursor.style.borderColor = 'rgba(255, 255, 255, 0.8)';
+                cursor.style.mixBlendMode = 'difference';
+            });
+            el.addEventListener('mouseleave', () => {
+                cursor.style.width = '20px';
+                cursor.style.height = '20px';
+                cursor.style.borderColor = 'rgba(255, 255, 255, 0.3)';
+                cursor.style.mixBlendMode = 'normal';
+            });
+        });
+
+        // 3. 滚动显影
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('section').forEach(sec => observer.observe(sec));
+
+        // 4. 粒子背景 (深海气泡/星尘)
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 1.5;
+                this.alpha = Math.random() * 0.5;
+                this.life = Math.random() * 100;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life--;
+                
+                if (this.life <= 0 || this.x < 0 || this.x > width || this.y < 0 || this.y > height) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(173, 216, 230, ${this.alpha})`; // 浅蓝
+                ctx.fill();
+            }
+        }
+
+        for(let i=0; i<50; i++) particles.push(new Particle());
+
+        function animate() {
+            ctx.clearRect(0,0,width,height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+    </script>
+</body>
+</html>
